@@ -1,5 +1,8 @@
 package com.olitt.fotos.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.graphics.Color
 import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
@@ -27,8 +30,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -36,8 +37,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -56,11 +55,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -83,6 +80,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
+
+private val tabs = listOf(
+    NavItem("Fotos", R.drawable.ic_photos),
+    NavItem("Álbuns", R.drawable.ic_album),
+    NavItem("Backup", R.drawable.ic_backup),
+)
 
 /** O que as abas precisam saber sobre as fotos deste celular. */
 private data class Library(
@@ -184,7 +187,7 @@ fun ClientHome(onForget: () -> Unit, onChangeMode: () -> Unit) {
 
     val lib = library
     if (lib == null) {
-        Box(Modifier.fillMaxSize().background(Ink), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        Box(Modifier.fillMaxSize().background(Paper), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
 
@@ -203,20 +206,7 @@ fun ClientHome(onForget: () -> Unit, onChangeMode: () -> Unit) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            NavigationBar(containerColor = Panel) {
-                listOf(
-                    "Fotos" to R.drawable.ic_photos,
-                    "Álbuns" to R.drawable.ic_album,
-                    "Backup" to R.drawable.ic_backup,
-                ).forEachIndexed { i, (label, icon) ->
-                    NavigationBarItem(
-                        selected = tab == i,
-                        onClick = { tab = i },
-                        icon = { Icon(painterResource(icon), contentDescription = null) },
-                        label = { Text(label) },
-                    )
-                }
-            }
+            OlittNavBar(tabs, tab) { tab = it }
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
@@ -236,20 +226,20 @@ fun ClientHome(onForget: () -> Unit, onChangeMode: () -> Unit) {
 @Composable
 private fun ChooseWhatToKeep(total: Int, onChoose: (all: Boolean, tab: Int) -> Unit) {
     Page("O que você quer guardar?", subtitle = "Dá para mudar quando quiser") {
-        ChoiceCard("Todas as fotos", "As $total fotos deste celular e as novas, sozinho pelo Wi-Fi.") { onChoose(true, 2) }
-        ChoiceCard("Alguns álbuns", "Você liga os álbuns, como Câmera ou WhatsApp, e eles vão sozinhos.") { onChoose(false, 1) }
-        ChoiceCard("Só as que eu escolher", "Nada vai sozinho. Você seleciona as fotos e toca em enviar.") { onChoose(false, 0) }
+        ChoiceCard(Blue, Color.White, "Todas as fotos", "As $total deste celular e as novas, sozinho pelo Wi-Fi.") { onChoose(true, 2) }
+        ChoiceCard(Sun, Navy, "Alguns álbuns", "Ligue a Câmera, o WhatsApp ou outros, e eles vão sozinhos.") { onChoose(false, 1) }
+        ChoiceCard(MistHigh, Navy, "Só as que eu escolher", "Nada vai sozinho. Você marca as fotos e envia.") { onChoose(false, 0) }
     }
 }
 
 @Composable
-private fun ChoiceCard(title: String, text: String, onClick: () -> Unit) {
+private fun ChoiceCard(color: Color, ink: Color, title: String, text: String, onClick: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Panel).clickable(onClick = onClick).padding(20.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(color).clickable(onClick = onClick).padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(title, style = MaterialTheme.typography.titleLarge)
-        Text(text, color = Muted)
+        Text(title, style = MaterialTheme.typography.headlineSmall, color = ink)
+        Text(text, color = ink)
     }
 }
 
@@ -258,10 +248,12 @@ private fun ChoiceCard(title: String, text: String, onClick: () -> Unit) {
 private fun UploadBar() {
     val progress by UploadWorker.progress.collectAsState()
     val p = progress ?: return
-    Column(Modifier.fillMaxWidth().background(PanelHigh).padding(horizontal = 20.dp, vertical = 10.dp)) {
+    Column(Modifier.fillMaxWidth().background(Sun).padding(horizontal = 20.dp, vertical = 10.dp)) {
         Text("Enviando ${(p.done + 1).coerceAtMost(p.total)} de ${p.total}", style = MaterialTheme.typography.labelLarge)
         LinearProgressIndicator(
             progress = { if (p.total == 0) 0f else p.done.toFloat() / p.total },
+            color = Navy,
+            trackColor = Color.White,
             modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
         )
     }
@@ -301,8 +293,7 @@ private fun PhotosTab(title: String, photos: List<Photo>, lib: Library, onBack: 
 
     Column(Modifier.fillMaxSize()) {
         if (selected.isNotEmpty()) {
-            SelectionBar(count = selected.size, onClear = { selected = emptySet() }) {
-                TextButton(onClick = { selected = shown.map { it.id }.toSet() }) { Text("Todas") }
+            SelectionBar(selected.size, onClear = { selected = emptySet() }, onAll = { selected = shown.map { it.id }.toSet() }) {
                 Button(
                     enabled = selected.any { it !in lib.saved },
                     onClick = { send(selected) },
@@ -315,14 +306,16 @@ private fun PhotosTab(title: String, photos: List<Photo>, lib: Library, onBack: 
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (onBack != null) {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar") }
+                    IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Voltar") }
                 }
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(if (data == null) " " else "${photos.size - missing.size} de ${photos.size} guardadas", color = Muted)
                 }
-                if (missing.isNotEmpty()) {
-                    Button(onClick = { send(missing.map { it.id }) }) { Text("Enviar todas") }
+                if (shown.isNotEmpty()) {
+                    IconButton(onClick = { selected = shown.map { it.id }.toSet() }) {
+                        Icon(painterResource(R.drawable.ic_select), contentDescription = "Marcar todas")
+                    }
                 }
             }
         }
@@ -339,7 +332,6 @@ private fun PhotosTab(title: String, photos: List<Photo>, lib: Library, onBack: 
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         } else if (shown.isEmpty()) {
             EmptyState(
-                painterResource(R.drawable.ic_photos),
                 if (filter == PhotoFilter.MISSING) "Tudo guardado" else "Nada por aqui",
                 when (filter) {
                     PhotoFilter.ALL -> "Não achei fotos neste celular."
@@ -348,39 +340,17 @@ private fun PhotosTab(title: String, photos: List<Photo>, lib: Library, onBack: 
                 },
             )
         } else {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(108.dp),
+            PhotoGrid(
+                groups = groups,
+                idOf = { it.id },
+                tileOf = {
+                    Tile(it.id, it.uri, "Foto de ${it.albumTitle}", saved = it.id in lib.saved, waiting = it.id in lib.queue)
+                },
+                selected = selected,
+                onSelect = { selected = it },
+                onOpen = { viewing = it },
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(start = 4.dp, end = 4.dp, bottom = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                groups.forEach { (label, list) ->
-                    item(key = "dia-$label", span = { GridItemSpan(maxLineSpan) }) {
-                        val ids = remember(list) { list.map { it.id } }
-                        val allChosen = selected.isNotEmpty() && selected.containsAll(ids)
-                        Row(Modifier.padding(start = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { selected = if (allChosen) selected - ids.toSet() else selected + ids }) {
-                                Text(if (allChosen) "Desmarcar" else "Selecionar")
-                            }
-                        }
-                    }
-                    items(list, key = { it.id }) { photo ->
-                        val toggle = {
-                            selected = if (photo.id in selected) selected - photo.id else selected + photo.id
-                        }
-                        PhotoThumb(
-                            photo = remember(photo) { photo.toView() },
-                            selected = photo.id in selected,
-                            saved = photo.id in lib.saved,
-                            waiting = photo.id in lib.queue,
-                            onClick = { if (selected.isEmpty()) viewing = photo.id else toggle() },
-                            onLongClick = toggle,
-                        )
-                    }
-                }
-            }
+            )
         }
     }
 
@@ -397,6 +367,7 @@ private fun PhotosTab(title: String, photos: List<Photo>, lib: Library, onBack: 
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AlbumsTab(lib: Library) {
     val ctx = LocalContext.current
@@ -427,8 +398,26 @@ private fun AlbumsTab(lib: Library) {
         if (on) UploadWorker.runNow(ctx)
     }
 
+    var picked by remember { mutableStateOf(setOf<String>()) }
+    fun pick(id: String) { picked = if (id in picked) picked - id else picked + id }
+    BackHandler(enabled = picked.isNotEmpty()) { picked = emptySet() }
+
+    Column(Modifier.fillMaxSize()) {
+    if (picked.isNotEmpty()) {
+        SelectionBar(picked.size, onClear = { picked = emptySet() }, onAll = { picked = albums.map { it.id }.toSet() }) {
+            Button(
+                onClick = {
+                    val ids = albums.filter { it.id in picked }.flatMap { a -> lib.missing(a.photos).map { it.id } }
+                    UploadWorker.sendPhotos(ctx, ids)
+                    picked = emptySet()
+                },
+                modifier = Modifier.padding(end = 8.dp),
+            ) { Text("Enviar") }
+        }
+    }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(150.dp),
+        modifier = Modifier.weight(1f),
         contentPadding = PaddingValues(16.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -436,19 +425,30 @@ private fun AlbumsTab(lib: Library) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.padding(horizontal = 4.dp)) {
                 Text("Álbuns", style = MaterialTheme.typography.headlineMedium)
-                Text("Ligue um álbum para ele ir sozinho pelo Wi-Fi, ou abra para escolher fotos.", color = Muted)
+                Text("Ligue um álbum para ele ir sozinho pelo Wi-Fi, ou segure o dedo para enviar o álbum inteiro agora.", color = Muted)
             }
         }
         items(albums, key = { it.id }) { a ->
             val savedCount = lib.savedInAlbum[a.id] ?: 0
             Column {
-                AsyncImage(
-                    model = Thumb(a.photos.first().uri, 480),
-                    contentDescription = "Abrir álbum ${a.title}",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(18.dp))
-                        .background(PanelHigh).clickable { open = a.id },
-                )
+                Box(
+                    Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp))
+                        .background(if (a.id in picked) Blue else MistHigh)
+                        .combinedClickable(
+                            onClickLabel = "Abrir álbum ${a.title}",
+                            onLongClickLabel = "Selecionar álbum",
+                            onClick = { if (picked.isEmpty()) open = a.id else pick(a.id) },
+                            onLongClick = { pick(a.id) },
+                        ),
+                ) {
+                    AsyncImage(
+                        model = remember(a.photos) { Thumb(a.photos.first().uri, 480) },
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().padding(if (a.id in picked) 12.dp else 0.dp)
+                            .clip(RoundedCornerShape(if (a.id in picked) 16.dp else 0.dp)),
+                    )
+                }
                 Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(a.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -458,6 +458,7 @@ private fun AlbumsTab(lib: Library) {
                 }
             }
         }
+    }
     }
 }
 
@@ -491,21 +492,17 @@ private fun BackupTab(lib: Library, onAskPermission: () -> Unit, onForget: () ->
             Text("Backup", style = MaterialTheme.typography.headlineMedium)
             Text("Guardando em ${Prefs.serverName(ctx).replace('_', ' ')}", color = Muted)
         }
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(
-                progress = { if (total == 0) 0f else savedCount.toFloat() / total },
-                modifier = Modifier.size(200.dp),
-                strokeWidth = 12.dp,
-                color = Accent,
-                trackColor = PanelHigh,
-                strokeCap = StrokeCap.Round,
-            )
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("$savedCount", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-                Text("de $total guardadas", color = Muted)
-            }
-        }
+        OlittMark(
+            Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp).size(220.dp),
+            progress = if (total == 0) 0f else savedCount.toFloat() / total,
+        )
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                if (total > 0 && savedCount == total) "Tudo guardado" else "$savedCount de $total",
+                style = MaterialTheme.typography.displaySmall,
+                textAlign = TextAlign.Center,
+            )
+            Text(if (savedCount == total) "$total fotos em casa" else "fotos já estão em casa", color = Muted)
             if (status.isNotBlank()) Text(status, textAlign = TextAlign.Center)
             val format = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
             Text(

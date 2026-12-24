@@ -22,8 +22,9 @@ import com.olitt.fotos.update.UpdateWorker
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val dark = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-        enableEdgeToEdge(statusBarStyle = dark, navigationBarStyle = dark)
+        val clear = android.graphics.Color.TRANSPARENT
+        val light = SystemBarStyle.light(clear, clear)
+        enableEdgeToEdge(statusBarStyle = light, navigationBarStyle = light)
         UpdateWorker.schedule(this)
         setContent { OlittTheme { App() } }
     }

@@ -15,11 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,7 +32,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -67,11 +61,11 @@ fun PhotoViewer(
         Column(Modifier.fillMaxSize().background(Color.Black)) {
             Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar", tint = Color.White)
+                    Icon(painterResource(R.drawable.ic_back), contentDescription = "Voltar", tint = Color.White)
                 }
                 Column {
                     Text(Gallery.fullDate(current.takenAt), style = MaterialTheme.typography.titleSmall, color = Color.White)
-                    Text(current.device, style = MaterialTheme.typography.bodySmall, color = Muted)
+                    Text(current.device, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
                 }
             }
             HorizontalPager(
@@ -84,15 +78,15 @@ fun PhotoViewer(
             Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                 if (onUpload != null) {
                     if (isSaved(current)) {
-                        ViewerAction(rememberVectorPainter(Icons.Filled.Check), "Guardada") {}
+                        ViewerAction(painterResource(R.drawable.ic_check), "Guardada") {}
                     } else {
                         ViewerAction(painterResource(R.drawable.ic_backup), "Enviar") { onUpload(current) }
                     }
                 }
                 if (onEdit != null) {
-                    ViewerAction(rememberVectorPainter(Icons.Filled.Edit), "Editar") { onEdit(current) }
+                    ViewerAction(painterResource(R.drawable.ic_edit), "Editar") { onEdit(current) }
                 }
-                ViewerAction(rememberVectorPainter(Icons.Filled.Share), "Compartilhar") { onShare(current) }
+                ViewerAction(painterResource(R.drawable.ic_share), "Compartilhar") { onShare(current) }
                 if (onTrash != null) {
                     ViewerAction(painterResource(R.drawable.ic_trash), "Lixeira") { onTrash(current) }
                 }

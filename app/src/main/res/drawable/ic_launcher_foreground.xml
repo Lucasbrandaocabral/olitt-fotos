@@ -1,19 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Marca do Olitt Fotos: o "O" é a moldura, com o morro e o sol de uma foto. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- Moldura da foto -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M34,36h40a4,4 0 0 1 4,4v28a4,4 0 0 1 -4,4h-40a4,4 0 0 1 -4,-4v-28a4,4 0 0 1 4,-4z" />
-    <!-- Montanhas -->
-    <path
-        android:fillColor="#0F766E"
-        android:pathData="M36,68l10,-13l7,8l5,-6l12,11z" />
-    <!-- Sol -->
-    <path
-        android:fillColor="#0F766E"
-        android:pathData="M60,46a4,4 0 1 0 8,0a4,4 0 1 0 -8,0z" />
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF" android:pathData="M25,55a28,28 0 1 0 56,0a28,28 0 1 0 -56,0z" />
+    <path android:fillColor="#2B35F5" android:pathData="M35.5,55a17.5,17.5 0 1 0 35.0,0a17.5,17.5 0 1 0 -35.0,0z" />
+    <group>
+        <clip-path android:pathData="M35.5,55a17.5,17.5 0 1 0 35.0,0a17.5,17.5 0 1 0 -35.0,0z" />
+        <path android:fillColor="#FF9A76" android:pathData="M28,75a17,17 0 1 0 34,0a17,17 0 1 0 -34,0z" />
+        <path android:fillColor="#FF5A4F" android:pathData="M49,75a16,16 0 1 0 32,0a16,16 0 1 0 -32,0z" />
+    </group>
+    <path android:fillColor="#2B35F5" android:pathData="M59,37a12,12 0 1 0 24,0a12,12 0 1 0 -24,0z" />
+    <path android:fillColor="#FFC629" android:pathData="M62,37a9,9 0 1 0 18,0a9,9 0 1 0 -18,0z" />
 </vector>

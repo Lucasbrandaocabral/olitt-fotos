@@ -3,13 +3,10 @@ package com.olitt.fotos.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -18,82 +15,62 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.olitt.fotos.Prefs
 import com.olitt.fotos.R
 
 @Composable
 fun ChooseModeScreen(onChoose: (String) -> Unit) {
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Spacer(Modifier.height(24.dp))
-            GradientBadge(painterResource(R.drawable.ic_photos), size = 88)
-            Text("Olitt Fotos", style = MaterialTheme.typography.headlineLarge)
-            Text(
-                "Um celular antigo vira o álbum da família. Suas fotos guardadas em casa, sem nuvem e sem mensalidade.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = Muted,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(8.dp))
-            SectionLabel("Qual é este celular?")
-            ModeCard(
-                icon = painterResource(R.drawable.ic_server),
-                title = "O celular que guarda as fotos",
-                text = "Escolha no celular antigo. Ele fica em casa, no carregador e no Wi-Fi.",
-                onClick = { onChoose(Prefs.MODE_SERVER) },
-            )
-            ModeCard(
-                icon = painterResource(R.drawable.ic_phone),
-                title = "Meu celular do dia a dia",
-                text = "Escolha no celular que tira as fotos. Ele envia tudo sozinho quando chega em casa.",
-                onClick = { onChoose(Prefs.MODE_CLIENT) },
-            )
-        }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Blue)
+            .safeDrawingPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        OlittMark(Modifier.padding(top = 20.dp, bottom = 12.dp).size(148.dp), ring = Color.White, background = Blue)
+        Text("Suas fotos,\nguardadas em casa.", style = MaterialTheme.typography.displaySmall, color = Color.White)
+        Text(
+            "Aquele celular parado na gaveta vira o álbum da família. Sem mensalidade.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = Color.White,
+        )
+        Text(
+            "Este celular vai...",
+            style = MaterialTheme.typography.titleMedium,
+            color = Color.White,
+            modifier = Modifier.padding(top = 16.dp),
+        )
+        ModeCard(Sun, R.drawable.ic_phone, "Enviar as fotos", "É o meu celular do dia a dia") { onChoose(Prefs.MODE_CLIENT) }
+        ModeCard(Paper, R.drawable.ic_server, "Guardar as fotos", "É o celular antigo que fica em casa") { onChoose(Prefs.MODE_SERVER) }
     }
 }
 
 @Composable
-private fun ModeCard(icon: Painter, title: String, text: String, onClick: () -> Unit) {
+private fun ModeCard(color: Color, icon: Int, title: String, text: String, onClick: () -> Unit) {
     Row(
-        modifier = Modifier
+        Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(Panel)
+            .clip(RoundedCornerShape(26.dp))
+            .background(color)
             .clickable(onClick = onClick)
-            .padding(18.dp),
+            .padding(22.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Box(
-            Modifier
-                .size(52.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, tint = Accent)
-        }
+        Icon(painterResource(icon), contentDescription = null, tint = Navy, modifier = Modifier.size(36.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(text, style = MaterialTheme.typography.bodyMedium, color = Muted)
+            Text(title, style = MaterialTheme.typography.titleLarge, color = Navy)
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = Navy)
         }
     }
 }

@@ -8,18 +8,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -94,9 +87,9 @@ fun GalleryScreen() {
 
     Column(Modifier.fillMaxSize()) {
         if (selected.isNotEmpty()) {
-            SelectionBar(count = chosen.size, onClear = { selected = emptySet() }) {
+            SelectionBar(chosen.size, onClear = { selected = emptySet() }, onAll = { selected = shown.map { it.id }.toSet() }) {
                 IconButton(onClick = { Gallery.share(ctx, chosen) }) {
-                    Icon(Icons.Filled.Share, contentDescription = "Compartilhar")
+                    Icon(painterResource(R.drawable.ic_share), contentDescription = "Compartilhar")
                 }
                 IconButton(onClick = { moveToTrash(chosen) }) {
                     Icon(painterResource(R.drawable.ic_trash), contentDescription = "Mover para a lixeira")
@@ -125,39 +118,19 @@ fun GalleryScreen() {
 
         if (shown.isEmpty()) {
             EmptyState(
-                icon = painterResource(R.drawable.ic_photos),
                 title = "Nenhuma foto ainda",
-                text = "Abra o Olitt Fotos no celular do dia a dia e conecte usando o PIN da aba Servidor.",
+                text = "Abra o Olitt Fotos no celular do dia a dia e conecte usando o PIN da aba Casa.",
             )
         } else {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(108.dp),
+            PhotoGrid(
+                groups = groups,
+                idOf = { it.id },
+                tileOf = { Tile(it.id, it.uri, "Foto de ${it.device}") },
+                selected = selected,
+                onSelect = { selected = it },
+                onOpen = { viewing = it },
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(start = 4.dp, end = 4.dp, bottom = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                groups.forEach { (label, list) ->
-                    item(key = "dia-$label", span = { GridItemSpan(maxLineSpan) }) {
-                        Text(
-                            label,
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.padding(start = 16.dp, top = 18.dp, bottom = 8.dp),
-                        )
-                    }
-                    items(list, key = { it.id }) { photo ->
-                        val toggle = {
-                            selected = if (photo.id in selected) selected - photo.id else selected + photo.id
-                        }
-                        PhotoThumb(
-                            photo = photo,
-                            selected = photo.id in selected,
-                            onClick = { if (selected.isEmpty()) viewing = photo.id else toggle() },
-                            onLongClick = toggle,
-                        )
-                    }
-                }
-            }
+            )
         }
     }
 

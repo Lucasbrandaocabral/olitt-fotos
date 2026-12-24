@@ -65,3 +65,38 @@ jobs:
             echo '```'
           } > issue.md
           gh issue create --title "Build #${{ github.run_number }} falhou" --body-file issue.md
+
+  # Abre o app num Android virtual, usa as telas e publica os prints em Releases > telas.
+  telas:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: olitt-fotos-apk
+      - name: Acelerar o emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          pip install pillow
+      - uses: reactivecircus/android-emulator-runner@v2
+        continue-on-error: true
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          profile: pixel_4
+          disable-animations: true
+          script: python3 ci/telas.py olitt-fotos-teste-${{ github.run_number }}.apk
+      - name: Publicar prints
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tar czf telas-${{ github.run_number }}.tar.gz telas
+          gh release view telas >/dev/null 2>&1 || gh release create telas --prerelease --title "Prints dos testes" --notes "Prints automáticos. Não é uma versão do app."
+          gh release upload telas telas-${{ github.run_number }}.tar.gz --clobber

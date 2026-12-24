@@ -1,5 +1,9 @@
 package com.olitt.fotos.ui
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,9 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.olitt.fotos.Prefs
 import com.olitt.fotos.askIgnoreBattery
 import com.olitt.fotos.isIgnoringBattery
@@ -58,11 +60,11 @@ fun ServerStatusTab(onStart: () -> Unit, onChangeMode: () -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Servidor", style = MaterialTheme.typography.headlineLarge)
+        Text("Casa", style = MaterialTheme.typography.headlineLarge)
 
         InfoCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.size(12.dp).clip(CircleShape).background(if (running) Accent else Muted))
+                Box(Modifier.size(12.dp).clip(CircleShape).background(if (running) Color(0xFF17A35B) else Muted))
                 Text(
                     if (running) "Ligado e pronto para receber" else "Desligado",
                     style = MaterialTheme.typography.titleMedium,
@@ -77,16 +79,23 @@ fun ServerStatusTab(onStart: () -> Unit, onChangeMode: () -> Unit) {
             }
         }
 
-        InfoCard {
-            SectionLabel("PIN para conectar")
-            Text(
-                Prefs.serverPin(ctx).chunked(3).joinToString(" "),
-                fontSize = 44.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 4.sp,
-                color = Accent,
-            )
-            Text("Digite este número no app do outro celular.", color = Muted)
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Blue).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text("PIN para conectar", style = MaterialTheme.typography.titleLarge, color = Color.White)
+            Row(
+                Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "PIN ${Prefs.serverPin(ctx)}" },
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Prefs.serverPin(ctx).forEach { digit ->
+                    Box(
+                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("$digit", style = MaterialTheme.typography.headlineMedium, color = Navy) }
+                }
+            }
+            Text("Digite no Olitt Fotos do outro celular.", color = Color.White)
         }
 
         if (!batteryOk) {

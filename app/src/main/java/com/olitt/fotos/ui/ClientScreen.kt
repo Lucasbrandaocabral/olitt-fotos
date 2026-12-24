@@ -80,7 +80,7 @@ private fun ConnectToServer(onConnected: () -> Unit, onChangeMode: () -> Unit) {
     }
 
     Page("Conectar", subtitle = "Encontre o celular que guarda as fotos") {
-        Text("Abra o Olitt Fotos no celular antigo, escolha \"guardar as fotos\" e deixe os dois no mesmo Wi-Fi.")
+        Text("Abra o Olitt Fotos no celular antigo, toque em \"Guardar as fotos\" e deixe os dois no mesmo Wi-Fi.")
 
         InfoCard {
             if (found.isEmpty()) {

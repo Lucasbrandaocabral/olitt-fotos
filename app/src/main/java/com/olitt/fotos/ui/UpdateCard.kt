@@ -37,14 +37,14 @@ fun UpdateCard() {
 
     InfoCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(painterResource(R.drawable.ic_update), contentDescription = null, tint = Accent)
+            Icon(painterResource(R.drawable.ic_update), contentDescription = null, tint = Blue)
             Text("Atualizações", style = MaterialTheme.typography.titleMedium)
         }
         Text("Versão instalada: ${Updater.currentName}", color = Muted)
 
         when (val s = state) {
             Updater.State.Idle, Updater.State.UpToDate -> {
-                if (s == Updater.State.UpToDate) Text("Você está na versão mais nova ✔", color = Accent)
+                if (s == Updater.State.UpToDate) Text("Você está na versão mais nova", color = Blue)
                 OutlinedButton(onClick = { scope.launch { Updater.check() } }, modifier = Modifier.fillMaxWidth()) {
                     Text("Procurar atualização")
                 }
@@ -54,7 +54,7 @@ fun UpdateCard() {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
             is Updater.State.Available -> {
-                Text("Nova versão disponível: ${s.release.name}", color = Accent)
+                Text("Nova versão disponível: ${s.release.name}", color = Blue)
                 Button(
                     onClick = { scope.launch { Updater.downloadAndInstall(ctx, s.release) } },
                     modifier = Modifier.fillMaxWidth(),

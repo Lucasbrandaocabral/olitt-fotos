@@ -16,7 +16,7 @@ android {
         minSdk = 29
         targetSdk = 35
         versionCode = ciBuild
-        versionName = "0.4.$ciBuild"
+        versionName = "0.5.$ciBuild"
     }
 
     // Chave de TESTE fixa: sem ela, cada build sai com uma assinatura e o Android recusa atualizar por cima.
@@ -63,7 +63,6 @@ dependencies {
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
 

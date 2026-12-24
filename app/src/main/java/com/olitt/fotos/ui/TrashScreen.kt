@@ -5,15 +5,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,7 +37,6 @@ fun TrashScreen() {
     val ctx = LocalContext.current
     if (!Gallery.trashSupported) {
         EmptyState(
-            painterResource(R.drawable.ic_trash),
             "Lixeira indisponível",
             "A lixeira precisa do Android 11 ou mais novo. Neste celular, as fotos são apagadas direto.",
         )
@@ -74,9 +68,9 @@ fun TrashScreen() {
 
     Column(Modifier.fillMaxSize()) {
         if (selected.isNotEmpty()) {
-            SelectionBar(count = chosen.size, onClear = { selected = emptySet() }) {
+            SelectionBar(chosen.size, onClear = { selected = emptySet() }, onAll = { selected = all.map { it.id }.toSet() }) {
                 IconButton(onClick = { launch(Gallery.trashRequest(ctx, chosen, toTrash = false)) }) {
-                    Icon(painterResource(R.drawable.ic_restore), contentDescription = "Restaurar", tint = Accent)
+                    Icon(painterResource(R.drawable.ic_restore), contentDescription = "Restaurar", tint = Blue)
                 }
                 IconButton(onClick = { launch(Gallery.deleteForeverRequest(ctx, chosen)) }) {
                     Icon(
@@ -103,31 +97,20 @@ fun TrashScreen() {
 
         if (all.isEmpty()) {
             EmptyState(
-                painterResource(R.drawable.ic_trash),
                 "Lixeira vazia",
                 "As fotos que você apagar ficam aqui por cerca de 30 dias antes de sumir de vez.",
             )
         } else {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(108.dp),
+            PhotoGrid(
+                groups = remember(all) { mapOf("" to all) },
+                idOf = { it.id },
+                tileOf = { Tile(it.id, it.uri, "Foto de ${it.device}", caption = daysLeft(it.expiresAt)) },
+                selected = selected,
+                onSelect = { selected = it },
+                onOpen = {},
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(start = 4.dp, end = 4.dp, bottom = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                items(all, key = { it.id }) { photo ->
-                    val toggle = {
-                        selected = if (photo.id in selected) selected - photo.id else selected + photo.id
-                    }
-                    PhotoThumb(
-                        photo = photo,
-                        selected = photo.id in selected,
-                        caption = daysLeft(photo.expiresAt),
-                        onClick = toggle,
-                        onLongClick = toggle,
-                    )
-                }
-            }
+                selectOnTap = true,
+            )
         }
     }
 }
