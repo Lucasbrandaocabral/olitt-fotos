@@ -146,17 +146,24 @@ if len(sys.argv) > 2:
     sh("mkdir -p /sdcard/DCIM/Viagens"); subprocess.run(["adb", "push", "-a", "muitas/.", "/sdcard/DCIM/Viagens/"], capture_output=True, timeout=600)
     sh("content call --uri content://media --method scan_volume --arg external_primary"); time.sleep(20)
     say("fotos no celular:", sh("content query --uri content://media/external/images/media --projection _id | wc -l").strip())
+    adb("root", ok=False); time.sleep(4); adb("wait-for-device")
+    def cpu(pid):
+        f = lambda path: sum(map(int, sh(f"cat {path}").rsplit(")", 1)[1].split()[11:13])) * 10
+        return f(f"/proc/{pid}/task/{pid}/stat"), f(f"/proc/{pid}/stat")
     def travadas(nome, apk, papel):
         adb("uninstall", PKG, ok=False); adb("install", apk); grant(); store.clear(); start(); tap(papel); wait("PIN")
         tap("Endereço do servidor"); sh("input text 10.0.2.2"); tap("PIN (aparece"); sh("input text 123456"); sh("input keyevent 4"); time.sleep(1)
         tap("Conectar", exact=True, last=True); tap("Só as que eu escolher", secs=60); time.sleep(15)
         pos = {t: wait(t, exact=True, last=True, secs=60) for t in ("Fotos", "Álbuns")}
-        adb("logcat", "-c")
+        adb("logcat", "-c"); pid = sh(f"pidof {PKG}").strip(); c0 = cpu(pid)
         for t in ("Álbuns", "Fotos") * 3:
             sh("input tap %d %d" % pos[t]); time.sleep(4)
+        c1 = cpu(pid)
         for _ in range(8): sh(f"input swipe {W//2} {int(Hh*.75)} {W//2} {int(Hh*.25)} 200")
-        time.sleep(20) # inclui as atualizacoes em segundo plano
-        l = adb("logcat", "-d").decode(errors="replace"); pid = sh(f"pidof {PKG}").strip()
+        c2 = cpu(pid); time.sleep(30); c3 = cpu(pid)
+        say("CPU", nome, "| ms na tela/no app todo: trocar de aba 6x", [b - a for a, b in zip(c0, c1)], "rolar 8x", [b - a for a, b in zip(c1, c2)], "parado 30s", [b - a for a, b in zip(c2, c3)])
+        # inclui as atualizacoes em segundo plano
+        l = adb("logcat", "-d").decode(errors="replace")
         sk = [int(m) for a, m in re.findall(r"^\S+ \S+\s+(\d+).*Skipped (\d+) frames", l, re.M) if a == pid]
         dv = [int(m) for m in re.findall(r"Davey! duration=(\d+)ms", l)]
         say("TRAVADAS", nome, "| quadros pulados:", sk, "| paradas (ms):", dv)

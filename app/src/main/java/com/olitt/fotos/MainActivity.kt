@@ -15,6 +15,7 @@ import com.olitt.fotos.client.UploadWorker
 import com.olitt.fotos.server.ServerService
 import com.olitt.fotos.ui.ChooseModeScreen
 import com.olitt.fotos.ui.ClientScreen
+import com.olitt.fotos.ui.FullScreenHost
 import com.olitt.fotos.ui.OlittTheme
 import com.olitt.fotos.ui.ServerHome
 import com.olitt.fotos.update.UpdateWorker
@@ -26,7 +27,7 @@ class MainActivity : ComponentActivity() {
         val light = SystemBarStyle.light(clear, clear)
         enableEdgeToEdge(statusBarStyle = light, navigationBarStyle = light)
         UpdateWorker.schedule(this)
-        setContent { OlittTheme { App() } }
+        setContent { OlittTheme { FullScreenHost { App() } } }
     }
 }
 
