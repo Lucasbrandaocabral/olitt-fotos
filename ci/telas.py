@@ -26,16 +26,16 @@ def nodes():
         try: return list(ET.fromstring(x).iter("node"))
         except ET.ParseError: time.sleep(1)
     return []
-def find(text, exact=False):
-    for e in nodes():
+def find(text, exact=False, last=False):
+    for e in (reversed(nodes()) if last else nodes()):
         for v in (e.get("text", ""), e.get("content-desc", "")):
             if v and (v == text if exact else text.lower() in v.lower()):
                 l, t, r, b = map(int, re.findall(r"\d+", e.get("bounds")))
                 return (l + r) // 2, (t + b) // 2
-def wait(text, secs=25, exact=False):
+def wait(text, secs=25, exact=False, last=False):
     end = time.time() + secs
     while time.time() < end:
-        p = find(text, exact)
+        p = find(text, exact, last)
         if p: return p
         time.sleep(1)
     say("NAO ACHEI:", text); shot("erro"); say([e.get("text") or e.get("content-desc") for e in nodes() if e.get("text") or e.get("content-desc")])
@@ -88,7 +88,7 @@ adb("install", "-r", sys.argv[1]); grant(); sh("svc wifi enable"); start()
 wait("Enviar as fotos"); shot("inicio")
 tap("Enviar as fotos"); wait("PIN"); shot("conectar")
 tap("Endereço do servidor"); sh("input text 10.0.2.2"); tap("PIN (aparece"); sh("input text 123456"); sh("input keyevent 4"); time.sleep(1)
-tap("Conectar", exact=True); wait("O que você quer"); shot("escolha")
+tap("Conectar", exact=True, last=True); wait("O que você quer"); shot("escolha")
 tap("Só as que eu escolher"); wait("Marcar todas"); time.sleep(4); shot("fotos")
 # segurar e arrastar
 size = re.search(r"(\d+)x(\d+)", sh("wm size")); W, Hh = int(size[1]), int(size[2])
@@ -98,17 +98,17 @@ for i in range(1, 9): sh(f"input motionevent MOVE {int(x0 + (W*.75) * i / 8)} {i
 shot("arrastando"); sh(f"input motionevent UP {int(W*.87)} {int(Hh*.58)}"); time.sleep(1)
 marked = [e.get("text") for e in nodes() if (e.get("text") or "").isdigit()]; say("selecionadas ao arrastar:", marked)
 tap("Enviar", exact=True); time.sleep(12); say("recebidas pelo servidor:", len(store)); shot("guardadas")
-tap("Álbuns"); time.sleep(3); shot("albuns")
+tap("Álbuns", exact=True, last=True); time.sleep(3); shot("albuns")
 x, y = wait("Abrir álbum Screenshots", 3) if find("Abrir álbum Screenshots") else (int(W * .28), int(Hh * .62))
 sh(f"input swipe {x} {y} {x} {y} 900"); time.sleep(1); shot("album-selecionado")
 tap("Enviar", exact=True); time.sleep(14); say("recebidas depois do album:", len(store)); shot("albuns-depois")
 sh(f"dumpsys gfxinfo {PKG} reset")
-tap("Fotos", exact=True); time.sleep(2)
+tap("Fotos", exact=True, last=True); time.sleep(2)
 for _ in range(6): sh(f"input swipe {W//2} {int(Hh*.75)} {W//2} {int(Hh*.25)} 200")
 say(re.findall(r"(?:Total frames rendered|Janky frames|50th percentile|90th percentile|99th percentile).*", sh(f"dumpsys gfxinfo {PKG}")))
 shot("rolagem")
 sh(f"input tap {W//2} {Hh//2}"); time.sleep(3); shot("tela-cheia"); sh("input keyevent 4"); time.sleep(1)
-tap("Backup"); time.sleep(3); shot("backup")
+tap("Backup", exact=True, last=True); time.sleep(3); shot("backup")
 
 # ---- celular que guarda (servidor de verdade, fotos chegando pela rede)
 sh(f"pm clear {PKG}"); grant(); start(); tap("Guardar as fotos"); time.sleep(3); shot("casa-fotos-vazia")
@@ -123,11 +123,11 @@ for i in range(30):
     dev, alb = (("Galaxy_do_Lucas", "Camera"), ("iPhone_da_Ana", "Familia"))[i % 3 == 0]
     q = urllib.parse.urlencode({"device": dev, "album": alb, "name": f"IMG_{i:04d}.jpg"}); call("/upload?" + q, fake("srv" + str(i)))
 say("lista real:", len(json.loads(call("/list?device=Galaxy_do_Lucas"))), len(json.loads(call("/list?device=iPhone_da_Ana"))))
-tap("Fotos", exact=True); time.sleep(5); shot("casa-fotos")
+tap("Fotos", exact=True, last=True); time.sleep(5); shot("casa-fotos")
 sh(f"input swipe {W//2} {int(Hh*.45)} {W//2} {int(Hh*.45)} 900"); time.sleep(1); tap("Mover para a lixeira"); time.sleep(2); shot("casa-confirma-lixeira")
 for t in ("Allow", "Permitir", "Move", "Mover"):
     p = find(t, True)
     if p: sh(f"input tap {p[0]} {p[1]}"); break
-time.sleep(2); tap("Lixeira", exact=True); time.sleep(3); shot("casa-lixeira")
+time.sleep(2); tap("Lixeira", exact=True, last=True); time.sleep(3); shot("casa-lixeira")
 crash = adb("logcat", "-d", "-b", "crash").decode(errors="replace"); say("crash:", crash[-3000:] or "nenhum")
 say("FIM OK")
