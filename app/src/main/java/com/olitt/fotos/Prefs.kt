@@ -55,17 +55,20 @@ object Prefs {
         sp(c).edit().putString("host", host).putInt("port", port).apply()
 
     fun clearServer(c: Context) =
-        sp(c).edit().remove("host").remove("port").remove("pin").remove("server_name").apply()
+        sp(c).edit().remove("host").remove("port").remove("pin").remove("server_name").remove("choice_done").apply()
 
-    fun autoBackup(c: Context): Boolean = sp(c).getBoolean("auto_backup", true)
+    /** O que enviar sozinho: tudo, só alguns álbuns, ou nada (a pessoa escolhe foto por foto). */
+    fun choiceDone(c: Context): Boolean = sp(c).getBoolean("choice_done", false)
+    fun setChoiceDone(c: Context, done: Boolean) = sp(c).edit().putBoolean("choice_done", done).apply()
+
+    fun autoBackup(c: Context): Boolean = sp(c).getBoolean("auto_backup", false)
     fun setAutoBackup(c: Context, on: Boolean) = sp(c).edit().putBoolean("auto_backup", on).apply()
 
-    /** Maior ID do MediaStore já enviado. Fotos com ID maior são "novas". */
-    fun lastId(c: Context): Long = sp(c).getLong("last_id", 0L)
-    fun setLastId(c: Context, id: Long) = sp(c).edit().putLong("last_id", id).apply()
+    fun autoAll(c: Context): Boolean = sp(c).getBoolean("auto_all", false)
+    fun setAutoAll(c: Context, on: Boolean) = sp(c).edit().putBoolean("auto_all", on).apply()
 
-    fun sentCount(c: Context): Int = sp(c).getInt("sent_count", 0)
-    fun addSent(c: Context, n: Int) = sp(c).edit().putInt("sent_count", sentCount(c) + n).apply()
+    fun autoAlbums(c: Context): Set<String> = sp(c).getStringSet("auto_albums", emptySet())?.toSet() ?: emptySet()
+    fun setAutoAlbums(c: Context, ids: Set<String>) = sp(c).edit().putStringSet("auto_albums", ids).apply()
 
     fun lastBackup(c: Context): Long = sp(c).getLong("last_backup", 0L)
     fun setLastBackup(c: Context, t: Long) = sp(c).edit().putLong("last_backup", t).apply()

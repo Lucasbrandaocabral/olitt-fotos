@@ -18,7 +18,7 @@ import java.net.Inet4Address
 
 /** Deixa só caracteres seguros para nomes de arquivo e pasta. */
 fun sanitize(s: String): String =
-    s.trim().replace(Regex("[^A-Za-z0-9._ -]"), "_").replace(' ', '_').take(80).ifBlank { "arquivo" }
+    s.trim().replace(Regex("[^A-Za-z0-9._ -]"), "_").replace(' ', '_').take(120).ifBlank { "arquivo" }
 
 /** Copia exatamente [length] bytes de [input] para [out]. */
 fun copyExact(input: InputStream, out: OutputStream, length: Long) {
@@ -51,9 +51,28 @@ fun photoPermissions(): Array<String> = when {
     Build.VERSION.SDK_INT >= 34 -> arrayOf(
         Manifest.permission.READ_MEDIA_IMAGES,
         Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+        Manifest.permission.ACCESS_MEDIA_LOCATION,
     )
-    Build.VERSION.SDK_INT >= 33 -> arrayOf(Manifest.permission.READ_MEDIA_IMAGES)
-    else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+    Build.VERSION.SDK_INT >= 33 -> arrayOf(
+        Manifest.permission.READ_MEDIA_IMAGES,
+        Manifest.permission.ACCESS_MEDIA_LOCATION,
+    )
+    else -> arrayOf(
+        Manifest.permission.READ_EXTERNAL_STORAGE,
+        Manifest.permission.ACCESS_MEDIA_LOCATION,
+    )
+}
+
+/** Sem esta permissão, o Android tira o local (GPS) da foto. */
+fun canReadLocation(ctx: Context): Boolean = granted(ctx, Manifest.permission.ACCESS_MEDIA_LOCATION)
+
+/**
+ * Identifica a mesma foto nos dois celulares: álbum + nome + tamanho.
+ * Ignora a extensão e o " (1)" que o Android acrescenta em nomes repetidos.
+ */
+fun photoKey(album: String, name: String, size: Long): String {
+    val base = name.replace(Regex(" \\(\\d+\\)"), "").let { if (it.startsWith(".")) it else it.substringBefore('.') }
+    return "$album|$base|$size"
 }
 
 fun notificationPermissions(): Array<String> =

@@ -7,14 +7,16 @@ import fi.iki.elonen.NanoHTTPD
 import fi.iki.elonen.NanoHTTPD.IHTTPSession
 import fi.iki.elonen.NanoHTTPD.Method
 import fi.iki.elonen.NanoHTTPD.Response
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
  * API HTTP do celular-servidor (só na rede local):
  *  GET  /ping                         -> identifica o servidor (sem PIN)
  *  GET  /auth                         -> confere o PIN
- *  GET  /has?device=&name=&size=      -> "yes" se a foto já existe
- *  PUT  /upload?device=&name=         -> corpo = bytes da foto
+ *  GET  /list?device=                 -> o que já está guardado: [[álbum, nome, tamanho], ...]
+ *  GET  /has?device=&album=&name=&size= -> "yes" se a foto já existe
+ *  PUT  /upload?device=&album=&name=  -> corpo = bytes da foto
  * Todas, menos /ping, exigem o cabeçalho X-Olitt-Pin.
  */
 class PhotoServer(private val ctx: Context, port: Int) : NanoHTTPD(port) {
@@ -42,6 +44,7 @@ class PhotoServer(private val ctx: Context, port: Int) : NanoHTTPD(port) {
 
         val params = s.parameters
         val device = sanitize(params["device"]?.firstOrNull() ?: "")
+        val album = sanitize(params["album"]?.firstOrNull() ?: "Outros")
         val name = sanitize(params["name"]?.firstOrNull() ?: "")
 
         return when (s.uri) {
@@ -49,7 +52,13 @@ class PhotoServer(private val ctx: Context, port: Int) : NanoHTTPD(port) {
 
             "/has" -> {
                 val size = params["size"]?.firstOrNull()?.toLongOrNull() ?: -1L
-                text(Response.Status.OK, if (PhotoStore.exists(ctx, device, name, size)) "yes" else "no")
+                text(Response.Status.OK, if (PhotoStore.exists(ctx, device, album, name, size)) "yes" else "no")
+            }
+
+            "/list" -> {
+                val rows = JSONArray()
+                PhotoStore.list(ctx, device).forEach { rows.put(JSONArray().put(it.album).put(it.name).put(it.size)) }
+                NanoHTTPD.newFixedLengthResponse(Response.Status.OK, "application/json", rows.toString())
             }
 
             "/upload" -> {
@@ -62,7 +71,7 @@ class PhotoServer(private val ctx: Context, port: Int) : NanoHTTPD(port) {
                 if (!mime.startsWith("image/")) {
                     return text(Response.Status.UNSUPPORTED_MEDIA_TYPE, "Só fotos por enquanto")
                 }
-                PhotoStore.save(ctx, device, name, mime, length, s.inputStream)
+                PhotoStore.save(ctx, device, album, name, mime, length, s.inputStream)
                 ServerService.onPhotoReceived()
                 text(Response.Status.OK, "salvo")
             }

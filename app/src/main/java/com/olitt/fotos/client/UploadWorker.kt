@@ -1,33 +1,56 @@
 package com.olitt.fotos.client
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
+import android.content.pm.ServiceInfo
+import androidx.core.app.NotificationCompat
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
+import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.olitt.fotos.Prefs
+import com.olitt.fotos.R
 import com.olitt.fotos.hasPhotoPermission
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 
-/** Envia as fotos novas para o celular-servidor. Roda em segundo plano. */
+data class UploadProgress(val done: Int, val total: Int)
+
+/** Envia as fotos para o celular-servidor: as escolhidas à mão e as dos álbuns automáticos. */
 class UploadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            try {
+                send()
+            } finally {
+                progress.value = null
+            }
+        }
+    }
+
+    private suspend fun send(): Result {
         val c = applicationContext
         if (!hasPhotoPermission(c)) {
             Prefs.setStatus(c, "Sem permissão para ler as fotos. Abra o app e permita.")
-            return@withContext Result.failure()
+            return Result.failure()
         }
-        var host = Prefs.host(c) ?: return@withContext Result.failure()
+        var host = Prefs.host(c) ?: return Result.failure()
         var port = Prefs.port(c)
         val pin = Prefs.pin(c)
+        val device = Prefs.deviceName(c)
+        val store = SentStore.get(c)
 
         // O IP do servidor pode mudar. Se não responder, procura de novo na rede.
         if (Api.ping(host, port) == null) {
@@ -35,48 +58,124 @@ class UploadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
             val found = Discovery.findOnce(c, 15_000)
             if (found == null || Api.ping(found.host, found.port) == null) {
                 Prefs.setStatus(c, "Servidor não encontrado. Ele está ligado e no mesmo Wi-Fi?")
-                return@withContext Result.retry()
+                return Result.retry()
             }
             host = found.host
             port = found.port
             Prefs.updateAddress(c, host, port)
         }
 
-        val device = Prefs.deviceName(c)
-        var sent = 0
-        while (!isStopped) {
-            val batch = PhotoScanner.after(c, Prefs.lastId(c))
-            if (batch.isEmpty()) break
-            for (photo in batch) {
-                if (isStopped) break
-                Prefs.setStatus(c, "Enviando ${photo.name}...")
-                try {
-                    if (!Api.has(host, port, pin, device, photo)) {
-                        Api.upload(c, host, port, pin, device, photo)
-                    }
-                } catch (e: PinException) {
-                    Prefs.setStatus(c, "O servidor recusou o PIN. Conecte de novo.")
-                    return@withContext Result.failure()
-                } catch (e: Exception) {
-                    Prefs.setStatus(c, "Falha ao enviar ${photo.name}. Vou tentar de novo daqui a pouco.")
-                    return@withContext Result.retry()
-                }
-                Prefs.setLastId(c, photo.id)
-                Prefs.addSent(c, 1)
-                sent++
-            }
+        val photos = PhotoScanner.all(c)
+        try {
+            applyServerList(store, photos, Api.savedKeys(host, port, pin, device))
+        } catch (e: PinException) {
+            Prefs.setStatus(c, "O servidor recusou o PIN. Conecte de novo.")
+            return Result.failure()
+        } catch (e: Exception) {
+            Prefs.setStatus(c, "Não consegui falar com o servidor. Vou tentar de novo daqui a pouco.")
+            return Result.retry()
         }
 
+        val sent = store.sent()
+        val queue = store.queue()
+        val todo = photos.filter { it.id in queue || (isAuto(c, it) && it.id !in sent) }
+        if (todo.size > 1 && tags.contains(NOW)) {
+            // Mantém o envio vivo com a tela apagada. Se o Android não deixar, segue mesmo assim.
+            runCatching { setForeground(foregroundInfo(todo.size)) }
+        }
+
+        var done = 0
+        var failures = 0
+        for (photo in todo) {
+            if (isStopped) return Result.retry()
+            progress.value = UploadProgress(done, todo.size)
+            Prefs.setStatus(c, "Enviando ${done + 1} de ${todo.size}")
+            val size = PhotoScanner.realSize(c, photo)
+            if (size == null) { // foto apagada ou corrompida: pula
+                store.dequeue(photo.id)
+                continue
+            }
+            val exact = photo.copy(size = size)
+            try {
+                if (!Api.has(host, port, pin, device, exact)) Api.upload(c, host, port, pin, device, exact)
+            } catch (e: PinException) {
+                Prefs.setStatus(c, "O servidor recusou o PIN. Conecte de novo.")
+                return Result.failure()
+            } catch (e: Exception) {
+                failures++
+                if (failures >= 3) {
+                    Prefs.setStatus(c, "O envio parou no meio. Vou continuar daqui a pouco.")
+                    return Result.retry()
+                }
+                continue
+            }
+            store.put(mapOf(photo.id to SentStore.Sent(saved = true, size = size)))
+            store.dequeue(photo.id)
+            done++
+        }
+
+        if (failures > 0) {
+            Prefs.setStatus(c, "$failures foto(s) falharam. Vou tentar de novo daqui a pouco.")
+            return Result.retry()
+        }
         Prefs.setLastBackup(c, System.currentTimeMillis())
-        Prefs.setStatus(c, if (sent == 0) "Tudo em dia ✔" else "$sent foto(s) enviada(s) ✔")
-        Result.success()
+        Prefs.setStatus(c, if (done == 0) "" else "$done foto(s) enviada(s) agora")
+        return Result.success()
+    }
+
+    private fun foregroundInfo(total: Int): ForegroundInfo {
+        val nm = applicationContext.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel("envio", "Envio de fotos", NotificationManager.IMPORTANCE_LOW))
+        val notification = NotificationCompat.Builder(applicationContext, "envio")
+            .setSmallIcon(R.drawable.ic_stat_olitt)
+            .setContentTitle("Enviando $total fotos")
+            .setContentText("Guardando no celular da casa")
+            .setProgress(0, 0, true)
+            .setOngoing(true)
+            .build()
+        return ForegroundInfo(3, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
 
     companion object {
         private const val AUTO = "backup-automatico"
         private const val NOW = "backup-agora"
 
-        /** Backup automático: a cada 1 hora, só no Wi-Fi. */
+        /** Só um envio ou conferência por vez. */
+        private val mutex = Mutex()
+
+        val progress = MutableStateFlow<UploadProgress?>(null)
+
+        fun isAuto(ctx: Context, photo: Photo): Boolean =
+            Prefs.autoBackup(ctx) && (Prefs.autoAll(ctx) || photo.albumId in Prefs.autoAlbums(ctx))
+
+        /** Marca como guardadas as que estão no servidor e como removidas as que foram apagadas lá. */
+        private fun applyServerList(store: SentStore, photos: List<Photo>, onServer: Set<String>) {
+            val sent = store.sent()
+            val changes = HashMap<Long, SentStore.Sent>()
+            for (p in photos) {
+                val before = sent[p.id]
+                val size = before?.size ?: p.size
+                val there = p.key(size) in onServer
+                if (there && before?.saved != true) changes[p.id] = SentStore.Sent(true, size)
+                if (!there && before?.saved == true) changes[p.id] = SentStore.Sent(false, size)
+            }
+            store.put(changes)
+        }
+
+        /** Confere com o servidor o que está guardado. Não envia nada. */
+        suspend fun refresh(ctx: Context, photos: List<Photo>) = withContext(Dispatchers.IO) {
+            val host = Prefs.host(ctx) ?: return@withContext
+            if (!mutex.tryLock()) return@withContext // já tem um envio acontecendo
+            try {
+                val keys = Api.savedKeys(host, Prefs.port(ctx), Prefs.pin(ctx), Prefs.deviceName(ctx))
+                applyServerList(SentStore.get(ctx), photos, keys)
+            } catch (e: Exception) {
+                // Servidor fora do ar: fica valendo o que o celular já sabia.
+            } finally {
+                mutex.unlock()
+            }
+        }
+
         fun setAuto(ctx: Context, on: Boolean) {
             Prefs.setAutoBackup(ctx, on)
             val wm = WorkManager.getInstance(ctx)
@@ -90,10 +189,18 @@ class UploadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
             wm.enqueueUniquePeriodicWork(AUTO, ExistingPeriodicWorkPolicy.KEEP, request)
         }
 
+        /** Envia as fotos escolhidas agora. */
+        fun sendPhotos(ctx: Context, ids: Collection<Long>) {
+            if (ids.isEmpty()) return
+            SentStore.get(ctx).enqueue(ids)
+            runNow(ctx)
+        }
+
         fun runNow(ctx: Context) {
             Prefs.setStatus(ctx, "Começando o envio...")
             val request = OneTimeWorkRequestBuilder<UploadWorker>()
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .addTag(NOW)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build())
                 .build()
             WorkManager.getInstance(ctx).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, request)
         }

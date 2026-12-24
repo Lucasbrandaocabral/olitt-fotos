@@ -26,9 +26,7 @@ jobs:
 
       # Mesma assinatura em todo build: dá pra instalar a versão nova por cima da antiga.
       - name: Chave de assinatura de teste
-        run: |
-          mkdir -p ~/.android
-          base64 -d ci/debug.keystore.b64 > ~/.android/debug.keystore
+        run: base64 -d ci/debug.keystore.b64 > ci/debug.keystore
 
       - name: Compilar
         run: gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log

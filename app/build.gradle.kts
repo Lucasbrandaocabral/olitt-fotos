@@ -16,7 +16,20 @@ android {
         minSdk = 29
         targetSdk = 35
         versionCode = ciBuild
-        versionName = "0.2.$ciBuild"
+        versionName = "0.3.$ciBuild"
+    }
+
+    // Chave de TESTE fixa: sem ela, cada build sai com uma assinatura e o Android recusa atualizar por cima.
+    val testKey = rootProject.file("ci/debug.keystore")
+    signingConfigs {
+        getByName("debug") {
+            if (testKey.exists()) {
+                storeFile = testKey
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
     }
 
     buildTypes {

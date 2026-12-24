@@ -22,7 +22,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import com.olitt.fotos.Prefs
 import com.olitt.fotos.R
+import com.olitt.fotos.hasPhotoPermission
 import com.olitt.fotos.notificationPermissions
+import com.olitt.fotos.photoPermissions
 import com.olitt.fotos.server.ServerService
 
 private data class Tab(val label: String, val icon: Int)
@@ -39,17 +41,17 @@ fun ServerHome(onChangeMode: () -> Unit) {
     val ctx = LocalContext.current
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
-    val askNotifications = rememberLauncherForActivityResult(
+    val askPermissions = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { ServerService.start(ctx) }
 
     fun startServer() {
-        val perms = notificationPermissions()
-        if (perms.isEmpty()) ServerService.start(ctx) else askNotifications.launch(perms)
+        // Sem a permissão de fotos, o app não enxerga as que recebeu antes de ser reinstalado.
+        askPermissions.launch(photoPermissions() + notificationPermissions())
     }
 
     LaunchedEffect(Unit) {
-        if (!ServerService.running.value && Prefs.serverEnabled(ctx)) startServer()
+        if (Prefs.serverEnabled(ctx) && (!ServerService.running.value || !hasPhotoPermission(ctx))) startServer()
     }
 
     Scaffold(

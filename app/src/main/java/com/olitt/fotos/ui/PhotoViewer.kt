@@ -17,6 +17,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
@@ -54,9 +55,11 @@ fun PhotoViewer(
     photos: List<StoredPhoto>,
     start: Int,
     onDismiss: () -> Unit,
-    onEdit: (StoredPhoto) -> Unit,
+    onEdit: ((StoredPhoto) -> Unit)? = null,
     onShare: (StoredPhoto) -> Unit,
-    onTrash: (StoredPhoto) -> Unit,
+    onTrash: ((StoredPhoto) -> Unit)? = null,
+    onUpload: ((StoredPhoto) -> Unit)? = null,
+    isSaved: (StoredPhoto) -> Boolean = { false },
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val pager = rememberPagerState(initialPage = start) { photos.size }
@@ -79,9 +82,20 @@ fun PhotoViewer(
                 photos.getOrNull(page)?.let { ZoomableImage(it.uri) }
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                ViewerAction(rememberVectorPainter(Icons.Filled.Edit), "Editar") { onEdit(current) }
+                if (onUpload != null) {
+                    if (isSaved(current)) {
+                        ViewerAction(rememberVectorPainter(Icons.Filled.Check), "Guardada") {}
+                    } else {
+                        ViewerAction(painterResource(R.drawable.ic_backup), "Enviar") { onUpload(current) }
+                    }
+                }
+                if (onEdit != null) {
+                    ViewerAction(rememberVectorPainter(Icons.Filled.Edit), "Editar") { onEdit(current) }
+                }
                 ViewerAction(rememberVectorPainter(Icons.Filled.Share), "Compartilhar") { onShare(current) }
-                ViewerAction(painterResource(R.drawable.ic_trash), "Lixeira") { onTrash(current) }
+                if (onTrash != null) {
+                    ViewerAction(painterResource(R.drawable.ic_trash), "Lixeira") { onTrash(current) }
+                }
             }
         }
     }

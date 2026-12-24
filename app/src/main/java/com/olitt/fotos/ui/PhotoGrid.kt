@@ -30,10 +30,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.olitt.fotos.R
 import com.olitt.fotos.server.StoredPhoto
 
 /** Miniatura quadrada. Toque abre, toque longo seleciona. */
@@ -43,6 +45,8 @@ fun PhotoThumb(
     photo: StoredPhoto,
     selected: Boolean,
     caption: String? = null,
+    saved: Boolean = false,
+    waiting: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
@@ -72,6 +76,19 @@ fun PhotoThumb(
                     .background(Color.Black.copy(alpha = 0.65f))
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             )
+        }
+        if (saved || waiting) {
+            Box(
+                Modifier.align(Alignment.BottomEnd).padding(5.dp).size(22.dp).clip(CircleShape)
+                    .background(if (saved) AccentDeep else Color.Black.copy(alpha = 0.65f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (saved) {
+                    Icon(Icons.Filled.Check, "Guardada", tint = Color.White, modifier = Modifier.size(14.dp))
+                } else {
+                    Icon(painterResource(R.drawable.ic_backup), "Na fila", tint = Color.White, modifier = Modifier.size(14.dp))
+                }
+            }
         }
         if (selected) {
             Box(Modifier.fillMaxSize().background(Accent.copy(alpha = 0.25f)).border(3.dp, Accent, shape))
