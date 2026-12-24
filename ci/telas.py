@@ -138,8 +138,28 @@ for t in ("Allow", "Permitir", "Move", "Mover"):
 time.sleep(2); tap("Lixeira", exact=True, last=True); time.sleep(3); shot("casa-lixeira")
 crash = adb("logcat", "-d", "-b", "crash").decode(errors="replace"); say("crash:", crash[-3000:] or "nenhum")
 adb("forward", "--remove-all")
-if len(sys.argv) > 2:  # compara com uma versão antiga, no mesmo emulador e com as mesmas fotos
-    adb("uninstall", PKG); adb("install", sys.argv[2]); grant(); start(); tap("Meu celular do dia a dia"); wait("PIN")
-    tap("Endereço do servidor"); sh("input text 10.0.2.2"); tap("PIN (aparece"); sh("input text 123456"); sh("input keyevent 4"); time.sleep(1)
-    tap("Conectar", exact=True, last=True); tap("Só as que eu escolher"); time.sleep(6); fluidez("teste 3 (a que travava)")
+if len(sys.argv) > 2:
+    # Galeria grande (milhares de fotos): mede quanto tempo a tela fica parada em cada versão.
+    os.makedirs("muitas", exist_ok=True)
+    for i in range(6000):
+        f = f"muitas/P_{i:05d}.jpg"; open(f, "wb").write(fake(i % 300, 480, 360)); t = time.time() - i * 9000; os.utime(f, (t, t))
+    sh("mkdir -p /sdcard/DCIM/Viagens"); subprocess.run(["adb", "push", "-a", "muitas/.", "/sdcard/DCIM/Viagens/"], capture_output=True, timeout=600)
+    sh("content call --uri content://media --method scan_volume --arg external_primary"); time.sleep(20)
+    say("fotos no celular:", sh("content query --uri content://media/external/images/media --projection _id | wc -l").strip())
+    def travadas(nome, apk, papel):
+        adb("uninstall", PKG, ok=False); adb("install", apk); grant(); store.clear(); start(); tap(papel); wait("PIN")
+        tap("Endereço do servidor"); sh("input text 10.0.2.2"); tap("PIN (aparece"); sh("input text 123456"); sh("input keyevent 4"); time.sleep(1)
+        tap("Conectar", exact=True, last=True); tap("Só as que eu escolher", secs=60); time.sleep(15)
+        pos = {t: wait(t, exact=True, last=True, secs=60) for t in ("Fotos", "Álbuns")}
+        adb("logcat", "-c")
+        for t in ("Álbuns", "Fotos") * 3:
+            sh("input tap %d %d" % pos[t]); time.sleep(4)
+        for _ in range(8): sh(f"input swipe {W//2} {int(Hh*.75)} {W//2} {int(Hh*.25)} 200")
+        time.sleep(20) # inclui as atualizacoes em segundo plano
+        l = adb("logcat", "-d").decode(errors="replace"); pid = sh(f"pidof {PKG}").strip()
+        sk = [int(m) for a, m in re.findall(r"^\S+ \S+\s+(\d+).*Skipped (\d+) frames", l, re.M) if a == pid]
+        dv = [int(m) for m in re.findall(r"Davey! duration=(\d+)ms", l)]
+        say("TRAVADAS", nome, "| quadros pulados:", sk, "| paradas (ms):", dv)
+    travadas("nova", sys.argv[1], "Enviar as fotos")
+    travadas("teste 3", sys.argv[2], "Meu celular do dia a dia")
 say("FIM OK")
