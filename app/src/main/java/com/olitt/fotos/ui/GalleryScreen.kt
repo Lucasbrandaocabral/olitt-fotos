@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
@@ -96,7 +97,7 @@ fun GalleryScreen() {
                 }
             }
         } else {
-            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp)) {
+            Column(Modifier.heightIn(min = HeaderHeight).padding(horizontal = 20.dp), verticalArrangement = Arrangement.Center) {
                 Text("Fotos", style = MaterialTheme.typography.headlineLarge)
                 Text(
                     if (shown.size == 1) "1 foto guardada" else "${shown.size} fotos guardadas",

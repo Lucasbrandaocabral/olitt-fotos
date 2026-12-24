@@ -38,6 +38,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.SideEffect
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.core.view.WindowCompat
+import android.view.WindowManager
 import coil.compose.AsyncImage
 import com.olitt.fotos.R
 import com.olitt.fotos.server.Gallery
@@ -55,10 +61,16 @@ fun PhotoViewer(
     onUpload: ((StoredPhoto) -> Unit)? = null,
     isSaved: (StoredPhoto) -> Boolean = { false },
 ) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val pager = rememberPagerState(initialPage = start) { photos.size }
         val current = photos.getOrNull(pager.currentPage) ?: return@Dialog
-        Column(Modifier.fillMaxSize().background(Color.Black)) {
+        (LocalView.current.parent as? DialogWindowProvider)?.window?.let { window ->
+            SideEffect {
+                window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+                WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
+            }
+        }
+        Column(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onDismiss) {
                     Icon(painterResource(R.drawable.ic_back), contentDescription = "Voltar", tint = Color.White)

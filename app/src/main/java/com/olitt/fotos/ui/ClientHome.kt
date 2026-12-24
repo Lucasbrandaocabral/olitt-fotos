@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -302,7 +303,7 @@ private fun PhotosTab(title: String, photos: List<Photo>, lib: Library, onBack: 
             }
         } else {
             Row(
-                Modifier.padding(start = if (onBack == null) 20.dp else 4.dp, end = 12.dp, top = 12.dp),
+                Modifier.heightIn(min = HeaderHeight).padding(start = if (onBack == null) 20.dp else 4.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (onBack != null) {

@@ -53,6 +53,20 @@ class SentStore private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "envio
         }
     }
 
+    /** Guardada no servidor: anota e tira da fila de uma vez só. */
+    fun markSent(id: Long, size: Long) = transaction { db ->
+        db.insertWithOnConflict(
+            "sent", null,
+            ContentValues().apply {
+                put("id", id)
+                put("saved", 1)
+                put("size", size)
+            },
+            SQLiteDatabase.CONFLICT_REPLACE,
+        )
+        db.delete("queue", "id=?", arrayOf(id.toString()))
+    }
+
     fun enqueue(ids: Collection<Long>) = transaction { db ->
         ids.forEach { id ->
             db.insertWithOnConflict("queue", null, ContentValues().apply { put("id", id) }, SQLiteDatabase.CONFLICT_IGNORE)

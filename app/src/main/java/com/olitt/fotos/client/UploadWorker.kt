@@ -19,11 +19,16 @@ import com.olitt.fotos.Prefs
 import com.olitt.fotos.R
 import com.olitt.fotos.hasPhotoPermission
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
+
+private enum class Outcome { SENT, GONE, FAILED, BAD_PIN }
 
 data class UploadProgress(val done: Int, val total: Int)
 
@@ -86,40 +91,51 @@ class UploadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
 
         var done = 0
         var failures = 0
-        for (photo in todo) {
+        // Três por vez: bem mais rápido no Wi-Fi do que uma de cada vez.
+        for (group in todo.chunked(3)) {
             if (isStopped) return Result.retry()
             progress.value = UploadProgress(done, todo.size)
             Prefs.setStatus(c, "Enviando ${done + 1} de ${todo.size}")
-            val size = PhotoScanner.realSize(c, photo)
-            if (size == null) { // foto apagada ou corrompida: pula
-                store.dequeue(photo.id)
-                continue
+            val results = coroutineScope {
+                group.map { photo ->
+                    async {
+                        // Foto apagada ou corrompida não tem tamanho: pula.
+                        val size = PhotoScanner.realSize(c, photo) ?: return@async Outcome.GONE
+                        val exact = photo.copy(size = size)
+                        try {
+                            // A lista do servidor já foi conferida; só pergunta de novo se o tamanho mudou.
+                            if (size == photo.size || !Api.has(host, port, pin, device, exact)) {
+                                Api.upload(c, host, port, pin, device, exact)
+                            }
+                            store.markSent(photo.id, size)
+                            Outcome.SENT
+                        } catch (e: PinException) {
+                            Outcome.BAD_PIN
+                        } catch (e: Exception) {
+                            Outcome.FAILED
+                        }
+                    }
+                }.awaitAll()
             }
-            val exact = photo.copy(size = size)
-            try {
-                if (!Api.has(host, port, pin, device, exact)) Api.upload(c, host, port, pin, device, exact)
-            } catch (e: PinException) {
+            if (Outcome.BAD_PIN in results) {
                 Prefs.setStatus(c, "O servidor recusou o PIN. Conecte de novo.")
                 return Result.failure()
-            } catch (e: Exception) {
-                failures++
-                if (failures >= 3) {
-                    Prefs.setStatus(c, "O envio parou no meio. Vou continuar daqui a pouco.")
-                    return Result.retry()
-                }
-                continue
             }
-            store.put(mapOf(photo.id to SentStore.Sent(saved = true, size = size)))
-            store.dequeue(photo.id)
-            done++
+            group.zip(results).filter { it.second == Outcome.GONE }.forEach { store.dequeue(it.first.id) }
+            done += results.count { it == Outcome.SENT }
+            failures += results.count { it == Outcome.FAILED }
+            if (failures >= 3) {
+                Prefs.setStatus(c, "O envio parou no meio. Vou continuar daqui a pouco.")
+                return Result.retry()
+            }
         }
 
         if (failures > 0) {
-            Prefs.setStatus(c, "$failures foto(s) falharam. Vou tentar de novo daqui a pouco.")
+            Prefs.setStatus(c, "Algumas fotos falharam. Vou tentar de novo daqui a pouco.")
             return Result.retry()
         }
         Prefs.setLastBackup(c, System.currentTimeMillis())
-        Prefs.setStatus(c, if (done == 0) "" else "$done foto(s) enviada(s) agora")
+        Prefs.setStatus(c, when (done) { 0 -> ""; 1 -> "1 foto enviada agora"; else -> "$done fotos enviadas agora" })
         return Result.success()
     }
 

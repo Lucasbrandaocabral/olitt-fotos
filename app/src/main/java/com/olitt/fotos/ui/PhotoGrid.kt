@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -260,11 +261,14 @@ private fun Dot(icon: Int, fill: Color, tint: Color, modifier: Modifier = Modifi
     }
 }
 
+/** Mesma altura do título e da barra de seleção, para a grade não pular. */
+val HeaderHeight = 84.dp
+
 /** Barra que aparece no topo quando há itens selecionados. */
 @Composable
 fun SelectionBar(count: Int, onClear: () -> Unit, onAll: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit) {
     Row(
-        Modifier.fillMaxWidth().background(MistHigh).padding(horizontal = 4.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = HeaderHeight).background(MistHigh).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onClear) { Icon(painterResource(R.drawable.ic_close), contentDescription = "Cancelar seleção") }

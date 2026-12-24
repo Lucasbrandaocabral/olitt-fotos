@@ -83,6 +83,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           pip install pillow
+          curl -sfL -o antigo.apk https://github.com/${{ github.repository }}/releases/download/teste-3/olitt-fotos-teste-3.apk
       - uses: reactivecircus/android-emulator-runner@v2
         continue-on-error: true
         with:
@@ -91,7 +92,7 @@ jobs:
           target: google_apis
           profile: pixel_4
           disable-animations: true
-          script: python3 ci/telas.py olitt-fotos-teste-${{ github.run_number }}.apk
+          script: python3 ci/telas.py olitt-fotos-teste-${{ github.run_number }}.apk antigo.apk
       - name: Publicar prints
         env:
           GH_TOKEN: ${{ github.token }}
