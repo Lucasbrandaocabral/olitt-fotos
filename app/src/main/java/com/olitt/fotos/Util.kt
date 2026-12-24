@@ -16,9 +16,12 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.net.Inet4Address
 
+private val unsafeChars = Regex("[^A-Za-z0-9._ -]")
+private val copyNumber = Regex(" \\(\\d+\\)")
+
 /** Deixa só caracteres seguros para nomes de arquivo e pasta. */
 fun sanitize(s: String): String =
-    s.trim().replace(Regex("[^A-Za-z0-9._ -]"), "_").replace(' ', '_').take(120).ifBlank { "arquivo" }
+    s.trim().replace(unsafeChars, "_").replace(' ', '_').take(120).ifBlank { "arquivo" }
 
 /** Copia exatamente [length] bytes de [input] para [out]. */
 fun copyExact(input: InputStream, out: OutputStream, length: Long) {
@@ -71,7 +74,7 @@ fun canReadLocation(ctx: Context): Boolean = granted(ctx, Manifest.permission.AC
  * Ignora a extensão e o " (1)" que o Android acrescenta em nomes repetidos.
  */
 fun photoKey(album: String, name: String, size: Long): String {
-    val base = name.replace(Regex(" \\(\\d+\\)"), "").let { if (it.startsWith(".")) it else it.substringBefore('.') }
+    val base = name.replace(copyNumber, "").let { if (it.startsWith(".")) it else it.substringBefore('.') }
     return "$album|$base|$size"
 }
 

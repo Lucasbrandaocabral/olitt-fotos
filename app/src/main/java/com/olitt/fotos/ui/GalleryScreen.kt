@@ -89,7 +89,7 @@ fun GalleryScreen() {
     val all = photos ?: return
     val devices = remember(all) { all.map { it.device }.distinct().sorted() }
     val shown = remember(all, device) { if (device == null) all else all.filter { it.device == device } }
-    val groups = remember(shown) { shown.groupBy { Gallery.dayLabel(it.takenAt) } }
+    val groups = remember(shown) { Gallery.groupByDay(shown) { it.takenAt } }
     val chosen = shown.filter { it.id in selected }
 
     Column(Modifier.fillMaxSize()) {
@@ -161,7 +161,7 @@ fun GalleryScreen() {
         }
     }
 
-    val start = shown.indexOfFirst { it.id == viewing }
+    val start = if (viewing == null) -1 else shown.indexOfFirst { it.id == viewing }
     if (start >= 0) {
         PhotoViewer(
             photos = shown,

@@ -23,18 +23,18 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import coil.request.ImageRequest
+import com.olitt.fotos.Thumb
 import com.olitt.fotos.R
 import com.olitt.fotos.server.StoredPhoto
 
@@ -59,7 +59,7 @@ fun PhotoThumb(
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
     ) {
         AsyncImage(
-            model = ImageRequest.Builder(LocalContext.current).data(photo.uri).size(360).crossfade(true).build(),
+            model = remember(photo.uri) { Thumb(photo.uri, 320) },
             contentDescription = "Foto de ${photo.device}",
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),

@@ -13,6 +13,8 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.widget.Toast
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.ZoneId
 import java.util.Calendar
 import java.util.Locale
 
@@ -147,6 +149,17 @@ object Gallery {
     // ---- Datas em português ----
 
     private val ptBR = Locale("pt", "BR")
+
+    /** Agrupa por dia, calculando o nome de cada dia uma vez só. */
+    fun <T> groupByDay(list: List<T>, time: (T) -> Long): Map<String, List<T>> {
+        val zone = ZoneId.systemDefault()
+        val labels = HashMap<Long, String>()
+        return list.groupBy { item ->
+            val t = time(item)
+            val day = Instant.ofEpochMilli(t).atZone(zone).toLocalDate().toEpochDay()
+            labels.getOrPut(day) { dayLabel(t) }
+        }
+    }
 
     fun dayLabel(millis: Long): String {
         val day = Calendar.getInstance().apply { timeInMillis = millis }

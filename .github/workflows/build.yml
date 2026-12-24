@@ -29,10 +29,10 @@ jobs:
         run: base64 -d ci/debug.keystore.b64 > ci/debug.keystore
 
       - name: Compilar
-        run: gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
+        run: gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
 
       - name: Renomear APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk olitt-fotos-teste-${{ github.run_number }}.apk
+        run: cp app/build/outputs/apk/release/app-release.apk olitt-fotos-teste-${{ github.run_number }}.apk
 
       - uses: actions/upload-artifact@v4
         with:

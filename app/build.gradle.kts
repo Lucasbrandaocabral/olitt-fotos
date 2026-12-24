@@ -16,7 +16,7 @@ android {
         minSdk = 29
         targetSdk = 35
         versionCode = ciBuild
-        versionName = "0.3.$ciBuild"
+        versionName = "0.4.$ciBuild"
     }
 
     // Chave de TESTE fixa: sem ela, cada build sai com uma assinatura e o Android recusa atualizar por cima.
@@ -35,7 +35,12 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
         }
+    }
+
+    lint {
+        checkReleaseBuilds = false
     }
 
     compileOptions {

@@ -30,6 +30,7 @@
         android:maxSdkVersion="32" />
 
     <application
+        android:name=".OlittApp"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"

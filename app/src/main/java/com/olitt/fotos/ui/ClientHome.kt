@@ -1,5 +1,9 @@
 package com.olitt.fotos.ui
 
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -40,6 +44,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -60,9 +65,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import coil.request.ImageRequest
 import com.olitt.fotos.Prefs
 import com.olitt.fotos.R
+import com.olitt.fotos.Thumb
 import com.olitt.fotos.client.Album
 import com.olitt.fotos.client.Photo
 import com.olitt.fotos.client.PhotoScanner
@@ -84,9 +89,15 @@ private data class Library(
     val photos: List<Photo> = emptyList(),
     val saved: Set<Long> = emptySet(),
     val queue: Set<Long> = emptySet(),
+    val albums: List<Album> = emptyList(),
+    val savedInAlbum: Map<String, Int> = emptyMap(),
+    val savedCount: Int = 0,
 ) {
     fun missing(list: List<Photo> = photos) = list.filter { it.id !in saved }
 }
+
+/** Fotos já filtradas e separadas por dia, prontas para a grade. */
+private class GridData(val shown: List<Photo>, val groups: Map<String, List<Photo>>, val missing: List<Photo>)
 
 private enum class PhotoFilter(val label: String) { ALL("Todas"), MISSING("Faltam guardar"), SAVED("Guardadas") }
 
@@ -100,7 +111,6 @@ fun ClientHome(onForget: () -> Unit, onChangeMode: () -> Unit) {
     var reload by remember { mutableIntStateOf(0) }
     var choiceDone by remember { mutableStateOf(Prefs.choiceDone(ctx)) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val changes by SentStore.changes.collectAsState()
 
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         hasPermission = hasPhotoPermission(ctx)
@@ -112,23 +122,54 @@ fun ClientHome(onForget: () -> Unit, onChangeMode: () -> Unit) {
         if (!hasPermission) askPermission()
         UploadWorker.setAuto(ctx, Prefs.autoBackup(ctx))
         while (true) {
-            delay(15_000)
+            delay(60_000)
             hasPermission = hasPhotoPermission(ctx)
             reload++
         }
     }
+    // Avisa quando entra ou sai foto do celular, em vez de ficar relendo tudo.
+    DisposableEffect(Unit) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                reload++
+            }
+        }
+        ctx.contentResolver.registerContentObserver(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true, observer)
+        onDispose { ctx.contentResolver.unregisterContentObserver(observer) }
+    }
     LaunchedEffect(reload, hasPermission) {
         if (hasPermission) {
-            val list = withContext(Dispatchers.IO) { runCatching { PhotoScanner.all(ctx) }.getOrDefault(emptyList()) }
+            if (photos != null) delay(1_500) // junta várias mudanças seguidas em uma leitura só
+            val old = photos
+            val list = withContext(Dispatchers.IO) {
+                val new = runCatching { PhotoScanner.all(ctx) }.getOrDefault(emptyList())
+                if (new == old) old else new
+            }
             photos = list
             UploadWorker.refresh(ctx, list)
         }
     }
-    LaunchedEffect(photos, changes) {
+    LaunchedEffect(photos) {
         val list = photos ?: return@LaunchedEffect
-        library = withContext(Dispatchers.IO) {
-            val store = SentStore.get(ctx)
-            Library(list, store.sent().filterValues { it.saved }.keys, store.queue())
+        val albums = withContext(Dispatchers.Default) { PhotoScanner.albums(list) }
+        // Durante um envio grande, atualiza a tela no máximo uma vez por segundo.
+        SentStore.changes.collect {
+            val old = library
+            library = withContext(Dispatchers.IO) {
+                val store = SentStore.get(ctx)
+                val saved = store.sent().filterValues { it.saved }.keys.toSet()
+                val queue = store.queue()
+                if (old != null && old.photos === list && old.saved == saved && old.queue == queue) old
+                else Library(
+                    photos = list,
+                    saved = saved,
+                    queue = queue,
+                    albums = albums,
+                    savedInAlbum = albums.associate { a -> a.id to a.photos.count { it.id in saved } },
+                    savedCount = list.count { it.id in saved },
+                )
+            }
+            delay(1_000)
         }
     }
 
@@ -234,15 +275,21 @@ private fun PhotosTab(title: String, photos: List<Photo>, lib: Library, onBack: 
     var selected by remember { mutableStateOf(setOf<Long>()) }
     var viewing by remember { mutableStateOf<Long?>(null) }
 
-    val shown = remember(photos, lib.saved, filter) {
-        when (filter) {
-            PhotoFilter.ALL -> photos
-            PhotoFilter.MISSING -> lib.missing(photos)
-            PhotoFilter.SAVED -> photos.filter { it.id in lib.saved }
+    var data by remember { mutableStateOf<GridData?>(null) }
+    LaunchedEffect(photos, lib.saved, filter) {
+        data = withContext(Dispatchers.Default) {
+            val missing = lib.missing(photos)
+            val shown = when (filter) {
+                PhotoFilter.ALL -> photos
+                PhotoFilter.MISSING -> missing
+                PhotoFilter.SAVED -> photos.filter { it.id in lib.saved }
+            }
+            GridData(shown, Gallery.groupByDay(shown) { it.takenAt }, missing)
         }
     }
-    val groups = remember(shown) { shown.groupBy { Gallery.dayLabel(it.takenAt) } }
-    val missing = remember(photos, lib.saved) { lib.missing(photos) }
+    val shown = data?.shown ?: emptyList()
+    val groups = data?.groups ?: emptyMap()
+    val missing = data?.missing ?: emptyList()
 
     BackHandler(enabled = onBack != null && selected.isEmpty()) { onBack?.invoke() }
     BackHandler(enabled = selected.isNotEmpty()) { selected = emptySet() }
@@ -272,7 +319,7 @@ private fun PhotosTab(title: String, photos: List<Photo>, lib: Library, onBack: 
                 }
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${photos.size - missing.size} de ${photos.size} guardadas", color = Muted)
+                    Text(if (data == null) " " else "${photos.size - missing.size} de ${photos.size} guardadas", color = Muted)
                 }
                 if (missing.isNotEmpty()) {
                     Button(onClick = { send(missing.map { it.id }) }) { Text("Enviar todas") }
@@ -288,7 +335,9 @@ private fun PhotosTab(title: String, photos: List<Photo>, lib: Library, onBack: 
             }
         }
 
-        if (shown.isEmpty()) {
+        if (data == null) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        } else if (shown.isEmpty()) {
             EmptyState(
                 painterResource(R.drawable.ic_photos),
                 if (filter == PhotoFilter.MISSING) "Tudo guardado" else "Nada por aqui",
@@ -308,8 +357,8 @@ private fun PhotosTab(title: String, photos: List<Photo>, lib: Library, onBack: 
             ) {
                 groups.forEach { (label, list) ->
                     item(key = "dia-$label", span = { GridItemSpan(maxLineSpan) }) {
-                        val ids = list.map { it.id }
-                        val allChosen = selected.containsAll(ids)
+                        val ids = remember(list) { list.map { it.id } }
+                        val allChosen = selected.isNotEmpty() && selected.containsAll(ids)
                         Row(Modifier.padding(start = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                             TextButton(onClick = { selected = if (allChosen) selected - ids.toSet() else selected + ids }) {
@@ -322,7 +371,7 @@ private fun PhotosTab(title: String, photos: List<Photo>, lib: Library, onBack: 
                             selected = if (photo.id in selected) selected - photo.id else selected + photo.id
                         }
                         PhotoThumb(
-                            photo = photo.toView(),
+                            photo = remember(photo) { photo.toView() },
                             selected = photo.id in selected,
                             saved = photo.id in lib.saved,
                             waiting = photo.id in lib.queue,
@@ -335,7 +384,7 @@ private fun PhotosTab(title: String, photos: List<Photo>, lib: Library, onBack: 
         }
     }
 
-    val start = shown.indexOfFirst { it.id == viewing }
+    val start = if (viewing == null) -1 else shown.indexOfFirst { it.id == viewing }
     if (start >= 0) {
         PhotoViewer(
             photos = remember(shown) { shown.map { it.toView() } },
@@ -351,7 +400,7 @@ private fun PhotosTab(title: String, photos: List<Photo>, lib: Library, onBack: 
 @Composable
 private fun AlbumsTab(lib: Library) {
     val ctx = LocalContext.current
-    val albums = remember(lib.photos) { PhotoScanner.albums(lib.photos) }
+    val albums = lib.albums
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     var auto by remember { mutableStateOf(Prefs.autoBackup(ctx)) }
     var all by remember { mutableStateOf(Prefs.autoAll(ctx)) }
@@ -391,10 +440,10 @@ private fun AlbumsTab(lib: Library) {
             }
         }
         items(albums, key = { it.id }) { a ->
-            val savedCount = a.photos.count { it.id in lib.saved }
+            val savedCount = lib.savedInAlbum[a.id] ?: 0
             Column {
                 AsyncImage(
-                    model = ImageRequest.Builder(ctx).data(a.photos.first().uri).size(480).crossfade(true).build(),
+                    model = Thumb(a.photos.first().uri, 480),
                     contentDescription = "Abrir álbum ${a.title}",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(18.dp))
@@ -432,7 +481,7 @@ private fun BackupTab(lib: Library, onAskPermission: () -> Unit, onForget: () ->
     }
 
     val total = lib.photos.size
-    val savedCount = total - lib.missing().size
+    val savedCount = lib.savedCount
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
