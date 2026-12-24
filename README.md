@@ -20,6 +20,8 @@ No celular antigo, as fotos ficam na galeria, na pasta **Imagens/OlittFotos/<nom
 | `server/PhotoStore` | Grava as fotos recebidas no MediaStore (galeria) e evita duplicadas (mesmo nome + tamanho). |
 | `client/Discovery` | Acha o servidor na rede via NSD, sem digitar IP. Se o IP do servidor mudar, o backup procura de novo sozinho. |
 | `client/UploadWorker` | WorkManager: varre as fotos novas da pasta DCIM e envia uma por uma. Guarda até qual foto já foi enviada, então continua de onde parou se a conexão cair. |
+| `server/Gallery` + `ui/GalleryScreen`, `ui/TrashScreen` | Abas Fotos e Lixeira do celular-servidor: grade por data, tela cheia, editar, compartilhar, restaurar e apagar. A lixeira é a do próprio Android (11+). |
+| `update/` | Confere os Releases a cada 6 horas. Com root, instala sozinho; sem root, avisa e pede um toque. |
 | `ui/` | Telas em Jetpack Compose, em português e pensadas para quem não entende de tecnologia. |
 
 - Kotlin + Jetpack Compose, `minSdk 29` (Android 10+), `targetSdk 35`.
@@ -43,6 +45,5 @@ gradle assembleDebug
 ## Próximos passos
 
 - Vídeos
-- Ver as fotos guardadas pelo próprio app (galeria do servidor)
 - Acesso de fora de casa
 - Vários celulares enviando para o mesmo servidor com nomes amigáveis

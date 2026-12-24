@@ -2,7 +2,9 @@ package com.olitt.fotos
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,11 +16,15 @@ import com.olitt.fotos.server.ServerService
 import com.olitt.fotos.ui.ChooseModeScreen
 import com.olitt.fotos.ui.ClientScreen
 import com.olitt.fotos.ui.OlittTheme
-import com.olitt.fotos.ui.ServerScreen
+import com.olitt.fotos.ui.ServerHome
+import com.olitt.fotos.update.UpdateWorker
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val dark = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = dark, navigationBarStyle = dark)
+        UpdateWorker.schedule(this)
         setContent { OlittTheme { App() } }
     }
 }
@@ -39,7 +45,7 @@ private fun App() {
     }
 
     when (mode) {
-        Prefs.MODE_SERVER -> ServerScreen(onChangeMode = { changeMode(null) })
+        Prefs.MODE_SERVER -> ServerHome(onChangeMode = { changeMode(null) })
         Prefs.MODE_CLIENT -> ClientScreen(onChangeMode = { changeMode(null) })
         else -> ChooseModeScreen(onChoose = { changeMode(it) })
     }

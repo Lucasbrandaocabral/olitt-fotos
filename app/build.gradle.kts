@@ -4,6 +4,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Cada build do GitHub Actions ganha um número maior, que o app usa para saber se há atualização.
+val ciBuild = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+
 android {
     namespace = "com.olitt.fotos"
     compileSdk = 35
@@ -12,8 +15,8 @@ android {
         applicationId = "com.olitt.fotos"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = ciBuild
+        versionName = "0.2.$ciBuild"
     }
 
     buildTypes {
@@ -33,6 +36,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -41,6 +45,7 @@ dependencies {
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
@@ -51,6 +56,8 @@ dependencies {
 
     // Servidor HTTP leve que roda no celular-servidor
     implementation("org.nanohttpd:nanohttpd:2.3.1")
+    // Carregar miniaturas e fotos na galeria
+    implementation("io.coil-kt:coil-compose:2.7.0")
     // Cliente HTTP do celular que envia as fotos
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 }

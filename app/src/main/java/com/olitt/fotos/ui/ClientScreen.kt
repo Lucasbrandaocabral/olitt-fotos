@@ -44,6 +44,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
+import com.olitt.fotos.R
+import com.olitt.fotos.notificationPermissions
 import java.text.DateFormat
 import java.util.Date
 
@@ -90,7 +101,7 @@ private fun ConnectToServer(onConnected: () -> Unit, onChangeMode: () -> Unit) {
         onDispose { discovery.stop() }
     }
 
-    Page("Conectar ao celular que guarda as fotos") {
+    Page("Conectar", subtitle = "Encontre o celular que guarda as fotos") {
         Text("Abra o Olitt Fotos no celular antigo, escolha \"guardar as fotos\" e deixe os dois no mesmo Wi-Fi.")
 
         InfoCard {
@@ -173,7 +184,7 @@ private fun BackupStatus(onForget: () -> Unit, onChangeMode: () -> Unit) {
     }
 
     LaunchedEffect(Unit) {
-        if (!hasPhotoPermission(ctx)) askPhotos.launch(photoPermissions())
+        if (!hasPhotoPermission(ctx)) askPhotos.launch(photoPermissions() + notificationPermissions())
         else UploadWorker.setAuto(ctx, Prefs.autoBackup(ctx))
         while (true) {
             status = Prefs.status(ctx)
@@ -190,31 +201,61 @@ private fun BackupStatus(onForget: () -> Unit, onChangeMode: () -> Unit) {
         }
     }
 
-    Page("Backup das minhas fotos") {
-        InfoCard {
-            Text("Conectado a: ${Prefs.serverName(ctx)}", fontWeight = FontWeight.Bold)
-            Text("Endereço: ${Prefs.host(ctx)}:${Prefs.port(ctx)}")
-            Text("Fotos enviadas: $sent")
-            Text("Faltam enviar: $pending")
+    val total = sent + pending
+    val fraction = if (total == 0) 0f else sent.toFloat() / total
+
+    Page("Backup", subtitle = "Guardando em ${Prefs.serverName(ctx).replace('_', ' ')}") {
+        Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(
+                progress = { fraction },
+                modifier = Modifier.size(210.dp),
+                strokeWidth = 12.dp,
+                color = Accent,
+                trackColor = PanelHigh,
+                strokeCap = StrokeCap.Round,
+            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(painterResource(R.drawable.ic_photos), contentDescription = null, tint = Accent)
+                Text("$sent", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+                Text(if (sent == 1) "foto guardada" else "fotos guardadas", color = Muted)
+            }
+        }
+
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                when {
+                    !hasPermission -> "Falta permitir o acesso às fotos"
+                    pending == 0 -> "Tudo guardado"
+                    pending == 1 -> "Falta 1 foto"
+                    else -> "Faltam $pending fotos"
+                },
+                style = MaterialTheme.typography.titleLarge,
+            )
+            if (status.isNotBlank()) Text(status, color = Muted, textAlign = TextAlign.Center)
             Text(
                 "Último backup: " +
-                    if (lastBackup == 0L) "ainda não" else DateFormat.getDateTimeInstance().format(Date(lastBackup))
+                    if (lastBackup == 0L) "ainda não" else DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(lastBackup)),
+                style = MaterialTheme.typography.bodySmall,
+                color = Muted,
             )
-            if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.primary)
         }
 
         if (!hasPermission) {
-            InfoCard {
-                Text("⚠️  O app precisa ver suas fotos para fazer o backup.", fontWeight = FontWeight.Bold)
-                Button(onClick = { askPhotos.launch(photoPermissions()) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Permitir acesso às fotos")
-                }
+            Button(onClick = { askPhotos.launch(photoPermissions() + notificationPermissions()) }, modifier = Modifier.fillMaxWidth().height(54.dp)) {
+                Text("Permitir acesso às fotos")
             }
-        } else if (partial) {
+        } else {
+            Button(onClick = { UploadWorker.runNow(ctx) }, modifier = Modifier.fillMaxWidth().height(54.dp)) {
+                Icon(painterResource(R.drawable.ic_backup), contentDescription = null)
+                Text("Enviar agora", modifier = Modifier.padding(start = 10.dp))
+            }
+        }
+
+        if (partial) {
             InfoCard {
-                Text("⚠️  Você liberou só algumas fotos.", fontWeight = FontWeight.Bold)
-                Text("Para o backup pegar as fotos novas sozinho, escolha \"Permitir tudo\".")
-                OutlinedButton(onClick = { askPhotos.launch(photoPermissions()) }, modifier = Modifier.fillMaxWidth()) {
+                Text("Você liberou só algumas fotos", style = MaterialTheme.typography.titleMedium)
+                Text("Para o backup pegar as fotos novas sozinho, escolha \"Permitir tudo\".", color = Muted)
+                OutlinedButton(onClick = { askPhotos.launch(photoPermissions() + notificationPermissions()) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Liberar todas as fotos")
                 }
             }
@@ -222,20 +263,18 @@ private fun BackupStatus(onForget: () -> Unit, onChangeMode: () -> Unit) {
 
         InfoCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Backup automático (só no Wi-Fi)", modifier = Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    Text("Backup automático", style = MaterialTheme.typography.titleMedium)
+                    Text("Só no Wi-Fi, mais ou menos a cada hora", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                }
                 Switch(checked = auto, onCheckedChange = {
                     auto = it
                     UploadWorker.setAuto(ctx, it)
                 })
             }
-            Text("Quando ligado, o celular confere fotos novas mais ou menos a cada hora.")
         }
 
-        Button(
-            enabled = hasPermission,
-            onClick = { UploadWorker.runNow(ctx) },
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text("Enviar agora") }
+        UpdateCard()
 
         TextButton(onClick = onForget) { Text("Desconectar deste servidor") }
         TextButton(onClick = onChangeMode) { Text("Trocar a função deste celular") }
