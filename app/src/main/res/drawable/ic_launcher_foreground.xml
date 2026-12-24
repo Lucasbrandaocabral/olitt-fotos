@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Moldura da foto -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,36h40a4,4 0 0 1 4,4v28a4,4 0 0 1 -4,4h-40a4,4 0 0 1 -4,-4v-28a4,4 0 0 1 4,-4z" />
+    <!-- Montanhas -->
+    <path
+        android:fillColor="#0F766E"
+        android:pathData="M36,68l10,-13l7,8l5,-6l12,11z" />
+    <!-- Sol -->
+    <path
+        android:fillColor="#0F766E"
+        android:pathData="M60,46a4,4 0 1 0 8,0a4,4 0 1 0 -8,0z" />
+</vector>
